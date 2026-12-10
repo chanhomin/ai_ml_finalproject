@@ -1,0 +1,55 @@
+{
+  "correct": 10,
+  "results": [
+    {
+      "true": 1,
+      "pred": 1,
+      "confidence": 100.0
+    },
+    {
+      "true": 2,
+      "pred": 2,
+      "confidence": 100.0
+    },
+    {
+      "true": 3,
+      "pred": 3,
+      "confidence": 100.0
+    },
+    {
+      "true": 4,
+      "pred": 4,
+      "confidence": 100.0
+    },
+    {
+      "true": 5,
+      "pred": 5,
+      "confidence": 100.0
+    },
+    {
+      "true": 6,
+      "pred": 6,
+      "confidence": 99.9
+    },
+    {
+      "true": 7,
+      "pred": 7,
+      "confidence": 99.2
+    },
+    {
+      "true": 8,
+      "pred": 8,
+      "confidence": 100.0
+    },
+    {
+      "true": 9,
+      "pred": 9,
+      "confidence": 100.0
+    },
+    {
+      "true": 0,
+      "pred": 0,
+      "confidence": 100.0
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+name: ai_ml_final
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - numpy<2          # mediapipe 0.10.21 / tensorflow 2.15 require numpy 1.x
+  # OpenBLAS instead of MKL: conda-forge MKL loads libomp.dll, which clashes with the
+  # libiomp5md.dll bundled in pip torch ("OMP: Error #15") and crashes the process.
+  - libblas=*=*openblas
+  - scipy
+  - pandas
+  # NOTE (Windows): conda-forge pillow clashes with the DLLs bundled in the pip
+  # torchvision wheel ("DLL load failed while importing _imaging"). After creating
+  # the env, replace it with the self-contained pip wheel:
+  #   conda remove -n ai_ml_final --force -y pillow
+  #   conda run -n ai_ml_final python -m pip install --no-deps pillow
+  - pillow
+  - matplotlib
+  - ffmpeg
+  - pyyaml
+  - networkx
+
+  - pip:
+      # PyTorch with CUDA 12.1 (used by scripts/ex2_mnist.py, p3, p4)
+      - --extra-index-url https://download.pytorch.org/whl/cu121
+      - torch==2.5.1+cu121
+      - torchvision==0.20.1+cu121
+      - mediapipe==0.10.21
+      - tensorflow==2.15.0
+      - opencv-python==4.11.0.86
+      - pytubefix==10.2.1
+      - tqdm==4.67.1
+      - protobuf==4.25.3
+      - imageio
+      - imageio-ffmpeg
+      - rich
+      - websockets
+      - yourdfpy
+      - viser
+
