@@ -1,31 +1,3 @@
-"""
-p1_create_raw_keypoints.py
-영상에서 MediaPipe Hands로 두 손의 키포인트를 뽑아 .npz로 저장한다.
-(실행 순서: p1 -> p1_2 -> p2 -> p3 -> p4)
-
-입력:  data/raw_videos/<클래스>/*.mp4    학습·검증용 (세션 A, B)
-       data/test_videos/<클래스>/*.mp4   테스트용 (세션 C)
-       하위 폴더 이름이 라벨이 된다. 폴더 바로 아래에 있는 영상은 읽지 않는다.
-출력:  data/raw_keypoints/<클래스>/<영상 이름>.npz
-       data/test_keypoints/<클래스>/<영상 이름>.npz
-       각 키포인트 폴더의 detection_summary.csv  (영상별 손 검출률, 보고서 데이터셋 표용)
-
-실행:  python scripts/p1_create_raw_keypoints.py                 학습·테스트 영상 모두 (이미 뽑은 영상은 건너뜀)
-       python scripts/p1_create_raw_keypoints.py --split test     테스트 영상만
-       python scripts/p1_create_raw_keypoints.py --overwrite      이미 뽑은 영상도 다시
-       python scripts/p1_create_raw_keypoints.py --youtube <URL> --label slice
-                                                                  유튜브 영상을 학습 영상 폴더에 받기만 함
-
-.npz 안의 배열  (T = 프레임 수, 2 = 오른손/왼손, 21 = 관절, 3 = x,y,z)
-  image             (T,2,21,3)  화면 기준 좌표. x,y는 화면 너비·높이로 나눈 0~1 값, z는 손목 기준 깊이.
-                                손이 화면에서 어디로 움직였는지(젓기의 원 등)는 이 좌표에만 남는다.
-  world             (T,2,21,3)  손 중심을 원점으로 한 3D 좌표(미터). 손 모양은 담지만 손 전체의 이동은 담지 않는다.
-  detected          (T,2)       그 프레임에서 손이 검출됐는지. 검출되지 않은 칸의 좌표는 NaN.
-  handedness_score  (T,2)       MediaPipe가 오른손/왼손을 판단한 확신도
-  handedness_conflicts          두 손이 모두 같은 쪽 손으로 판단된 프레임 수
-  pad, min_detection_confidence 추출할 때 쓴 여백 비율(가로, 세로)과 검출 기준 (아래 PAD_X, PAD_Y 설명)
-  fps, width, height, label, source, hand_slots
-"""
 import argparse
 import csv
 import sys
@@ -40,31 +12,21 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 from config import CLASSES, FPS, HAND_SLOTS, NUM_LANDMARKS, ROOT, SPLIT_DIRS, VIDEO_EXTENSIONS
 
-# MediaPipe는 셀카처럼 좌우가 뒤집힌 영상을 가정하고 오른손/왼손을 판단한다.
-# 후면 카메라 영상은 뒤집혀 있지 않으므로 판단 결과를 반대로 읽어야 한다.
-# 전면 카메라로 좌우가 뒤집힌 영상을 찍었다면 True로 바꾼다.
 VIDEO_IS_MIRRORED = False
 
 HANDS_OPTIONS = dict(
-    static_image_mode=False,       # 영상이므로 앞 프레임에서 찾은 손을 이어서 추적한다
+    static_image_mode=False,
     max_num_hands=2,
     model_complexity=1,
-    min_detection_confidence=0.3,  # 기본값 0.5에서 낮춤 (아래 PAD 설명 참고)
+    min_detection_confidence=0.3,
     min_tracking_confidence=0.3,
 )
 
-# 프레임 둘레에 붙이는 검은 여백 (영상 너비·높이에 대한 비율, 한쪽마다)
-# 탑 뷰에서 칼 든 손은 화면 오른쪽 아래 끝에 걸쳐 손목이 잘린다. 이렇게 가장자리에 붙은 손을 MediaPipe가 잘 놓쳤다.
-# 여백을 붙여 손이 가장자리에서 떨어지게 하고 기준을 0.3으로 낮추니 칼 든 손 검출률이 올랐다 (2026-12-19 시험):
-#   slice_A_top_02  5% -> 100%,  slice_B_top_02  31% -> 74%   (그림으로 진짜 손인지 확인함)
-# 손이 거의 화면 밖에 있는 영상(slice_A_top_04 등)은 그대로였다. 이런 손은 다시 찍어야 한다.
-# 좌표는 여백을 뺀 원래 화면 기준으로 되돌려 저장하므로, 손이 화면 밖으로 조금 나가면 0~1을 벗어날 수 있다.
-PAD_X = 0.10    # 왼쪽·오른쪽에 너비의 10%씩
-PAD_Y = 1 / 6   # 위·아래에 높이의 1/6씩
+PAD_X = 0.10
+PAD_Y = 1 / 6
 
 
 def rel(path):
-    """출력용: 프로젝트 폴더 기준 상대 경로"""
     try:
         return Path(path).resolve().relative_to(ROOT).as_posix()
     except ValueError:
@@ -72,7 +34,6 @@ def rel(path):
 
 
 def label_to_slot(mediapipe_label):
-    """MediaPipe의 'Left'/'Right' 판단을 실제 손의 칸 번호(0 = 오른손, 1 = 왼손)로 바꾼다."""
     is_right = mediapipe_label == "Right"
     if not VIDEO_IS_MIRRORED:
         is_right = not is_right
@@ -80,7 +41,6 @@ def label_to_slot(mediapipe_label):
 
 
 def extract_hand_keypoints(video_path):
-    """영상 한 개 → 프레임마다 두 손의 키포인트. 손이 검출되지 않은 프레임도 빠뜨리지 않고 NaN으로 남긴다."""
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         raise IOError("영상을 열 수 없습니다")
@@ -92,8 +52,6 @@ def extract_hand_keypoints(video_path):
     image, world, detected, score = [], [], [], []
     conflicts = 0
 
-    # 여백을 붙인 화면의 좌표 -> 원래 화면의 좌표: x = (x' * 여백 포함 너비 - 왼쪽 여백) / 원래 너비 (y도 같은 방식)
-    # z는 MediaPipe가 x와 같은 크기(화면 너비)로 맞춘 값이라 너비 비율만 곱한다
     pad_left, pad_top = int(round(width * PAD_X)), int(round(height * PAD_Y))
     padded_w, padded_h = width + 2 * pad_left, height + 2 * pad_top
     scale = np.array([padded_w / width, padded_h / height, padded_w / width], dtype=np.float32)
@@ -117,13 +75,11 @@ def extract_hand_keypoints(video_path):
                 found = zip(result.multi_hand_landmarks,
                             result.multi_hand_world_landmarks,
                             result.multi_handedness)
-                # 오른손/왼손 판단 확신도가 높은 손부터 칸을 정한다
                 found = sorted(found, key=lambda h: h[2].classification[0].score, reverse=True)
                 for landmarks, world_landmarks, handedness in found:
                     side = handedness.classification[0]
                     slot = label_to_slot(side.label)
                     if detected_f[slot]:
-                        # 두 손이 모두 같은 쪽으로 판단됨: 한 사람의 손은 둘뿐이므로 확신도가 낮은 손을 남은 칸에 넣는다
                         slot = 1 - slot
                         conflicts += 1
                         if detected_f[slot]:
@@ -157,7 +113,6 @@ def extract_hand_keypoints(video_path):
 
 
 def find_videos(video_dir):
-    """video_dir/<하위 폴더>/ 안의 영상 파일 목록"""
     if not video_dir.exists():
         return []
     videos = []
@@ -167,7 +122,6 @@ def find_videos(video_dir):
 
 
 def write_summary(keypoint_dir):
-    """키포인트 폴더의 모든 .npz에서 영상별 손 검출률을 모아 detection_summary.csv로 저장한다."""
     rows = []
     for path in sorted(keypoint_dir.glob("*/*.npz")):
         with np.load(path) as d:
@@ -189,7 +143,6 @@ def write_summary(keypoint_dir):
     if not rows:
         return
     out = keypoint_dir / "detection_summary.csv"
-    # utf-8-sig: 엑셀에서 열어도 한글이 깨지지 않게
     with open(out, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -241,9 +194,7 @@ def process_split(split, overwrite=False):
 
 
 def download_youtube(url, label):
-    """유튜브 영상을 학습 영상 폴더(raw_videos/<label>/)에 받고, 출처를 youtube_sources.csv에 남긴다.
-    최종 안내: 학습 데이터는 공개 영상도 되지만 출처를 적어야 하고, 테스트 영상은 직접 찍는다."""
-    from yt_dlp import YoutubeDL   # 유튜브를 쓸 때만 필요하므로 여기서 불러온다
+    from yt_dlp import YoutubeDL
 
     out_dir = SPLIT_DIRS["train"]["video"] / label
     out_dir.mkdir(parents=True, exist_ok=True)

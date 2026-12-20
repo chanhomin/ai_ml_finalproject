@@ -1,42 +1,3 @@
-"""
-p5_demo.py
-최종 모델(p3 --final)의 예측을 테스트 영상 위에 그려 데모 MP4를 만든다.
-(실행 순서: p1 -> p1_2 -> p2 -> p3 --cv -> p3 --final -> p4 -> p5)
-
-무엇을 보여 주나 (안내서: 무엇을 분류하는지, 모델이 언제 틀리는지, 확신도)
-  - 프레임마다 "그 프레임까지의 1초(30프레임)"로 예측한다. 레시피 앱에서 쓸 때처럼 지난 1초만 보고 판단하는 방식이다.
-  - 오른쪽 판: 정답, 예측과 확신도(가장 높은 확률), 클래스 4개의 확률 막대, 잡힌 손(지금 프레임, 지난 1초 비율)
-  - 아래 띠: 영상 전체의 예측(클래스 색)과 맞음/틀림. 지금 위치를 세로선으로 표시한다
-  - 영상 위: MediaPipe가 잡은 손 (오른손 칸 노랑, 왼손 칸 하늘색)
-  - 영상이 끝나면 잠시 멈추고 영상 전체 판정을 보여 준다 (p4와 같은 방법: 테스트 구간 확률의 평균)
-
-예측 방법 (p4와 똑같은 숫자가 나오게)
-  - 좌표와 구간: p2의 frame_coords, make_windows를 그대로 쓴다
-    (데이터셋 config.json의 좌표 방식, 구간 길이, 손 없는 프레임 기준. 기준을 넘는 구간은 예측하지 않는다)
-  - 정규화: 최종 모델에 저장된 평균·표준편차 (학습·검증 영상 전체)
-  - 확률: 시드마다 학습한 모델의 확률 평균
-  - 확인: p2 테스트 구간과 시작 프레임이 같은 구간의 확률을 p4의 test_predictions.csv와 비교해 출력한다
-
-맞음/틀림 표시
-  trim.csv에서 남긴 부분(라벨이 있는 부분)의 프레임만 맞음/틀림을 표시한다.
-  뺀 부분(녹화 시작·끝의 손동작, 동작 사이)은 예측은 보여 주되 "라벨 없음"으로 회색이다.
-
-입력:  results/runs/<실행>/seed*/final.pth   (p3 --final)
-       data/processed_test/<클래스>/*.npz      (p1_2. 테스트 영상의 손 좌표)
-       data/test_videos/<클래스>/*.mp4         (원본 영상. 화면에 그리는 데만 쓴다. --no-video면 없어도 된다)
-       data/trim.csv
-출력:  results/demo/<실행>/
-         demo.mp4         데모 영상 (영상이라 GitHub 레포에는 올리지 않는다)
-         frames.csv       프레임마다 확률, 예측, 상태 (보고서 그림용)
-         videos.csv       영상마다 판정 (p4와 같은 방법)
-         snapshots/*.png  보고서용 캡처: 영상마다 가장 길게 틀린 장면, 가장 길게 맞은 장면의 가운데 프레임
-
-실행:  python scripts/p5_demo.py --run gru_base_wrist_final
-       빠른 확인: --max-sec 3 (영상마다 앞 3초만)
-       표만 (원본 영상 없이, 레포에서): --no-video --out results/demo/re_check
-         -> frames.csv, videos.csv를 레포의 results/demo/gru_base_wrist_final/ 것과 비교할 수 있다
-       ffmpeg가 있으면 H.264로 저장한다 (브라우저·E-class에서 바로 재생). 없으면 OpenCV mp4v로 저장한다.
-"""
 import argparse
 import json
 import shutil
@@ -64,20 +25,18 @@ from config import (CLASS_NAMES_KO, DATASET_DIR, HAND_SLOTS, RESULTS_DIR, RUNS_D
 
 DEMO_DIR = RESULTS_DIR / "demo"
 
-# ---- 화면 배치 (1920 x 1080) ----
 OUT_W, OUT_H = 1920, 1080
-VIDEO_W, VIDEO_H = 1440, 810           # 영상 (16:9)
-PANEL_W = OUT_W - VIDEO_W              # 오른쪽 판 480
-STRIP_H = OUT_H - VIDEO_H              # 아래 띠 270
-TRACK_L, TRACK_R = 230, OUT_W - 40     # 띠에서 시간축이 차지하는 가로 범위
-INTRO_SEC = 4.0                        # 처음 클래스 이름 화면
-HOLD_SEC = 2.5                         # 영상 끝에서 영상 전체 판정을 보여 주는 시간
+VIDEO_W, VIDEO_H = 1440, 810
+PANEL_W = OUT_W - VIDEO_W
+STRIP_H = OUT_H - VIDEO_H
+TRACK_L, TRACK_R = 230, OUT_W - 40
+INTRO_SEC = 4.0
+HOLD_SEC = 2.5
 
-# ---- 색 (RGB) ----
 BG, BG_STRIP, TRACK_EMPTY = (28, 30, 36), (20, 22, 27), (62, 65, 74)
 WHITE, MUTED = (240, 241, 244), (160, 165, 175)
 CLASS_COLORS = {"slice": (66, 120, 230), "stir": (230, 140, 20), "flip": (160, 90, 220), "pour": (30, 175, 195)}
-STATE_STYLE = {                        # 상태: (색, 판에 쓰는 글)
+STATE_STYLE = {
     "correct": ((40, 165, 85), "맞음"),
     "wrong": ((225, 60, 60), "틀림"),
     "unlabeled": ((115, 120, 130), "라벨 없음 (편집으로 뺀 부분)"),
@@ -87,11 +46,9 @@ STATE_STYLE = {                        # 상태: (색, 판에 쓰는 글)
 HAND_COLORS = {"right": (255, 212, 0), "left": (110, 200, 255)}
 HAND_NAMES_KO = {"right": "오른손", "left": "왼손"}
 
-# MediaPipe Hands 관절 연결 (손목 0, 엄지 1-4, 검지 5-8, 중지 9-12, 약지 13-16, 새끼 17-20)
 CONNECTIONS = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11), (11, 12),
                (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (0, 17), (17, 18), (18, 19), (19, 20)]
 
-# 한글 글꼴: 윈도우 맑은 고딕, 맥 Apple SD 고딕, 리눅스 나눔고딕 순서로 찾는다
 FONT_CANDIDATES = {
     False: ["C:/Windows/Fonts/malgun.ttf", "/System/Library/Fonts/AppleSDGothicNeo.ttc",
             "/usr/share/fonts/truetype/nanum/NanumGothic.ttf"],
@@ -121,14 +78,7 @@ def to_bgr(img):
     return cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2BGR)
 
 
-# ---------------------------------------------------------------- 예측
-
 def find_test_videos(names=None, need_video=True):
-    """
-    processed_test의 테스트 영상 (클래스 순서)과 원본 영상 경로.
-    예측은 손 좌표(npz)만 쓰고 원본 영상은 화면에 그리는 데만 쓴다. 그래서 영상을 만들지 않을 때(need_video=False)는
-    원본 영상이 없어도 된다 (GitHub 레포에는 영상이 없다).
-    """
     proc_dir, video_dir = SPLIT_DIRS["test"]["processed"], SPLIT_DIRS["test"]["video"]
     items = []
     for cls in CLASS_NAMES_KO:
@@ -145,10 +95,6 @@ def find_test_videos(names=None, need_video=True):
 
 
 def predict_video(item, models, ckpt, cfg, trims):
-    """
-    프레임마다 '그 프레임까지 L프레임' 구간의 확률(시드 평균)과, p2와 같은 테스트 구간(남긴 부분, 간격 stride)의 확률.
-    손 없는 프레임이 기준을 넘는 구간은 p2처럼 예측하지 않는다 (확률 NaN).
-    """
     with np.load(item["npz"]) as d:
         data = {k: d[k] for k in d.files}
     classes, features, L = ckpt["classes"], cfg["features"], cfg["seq_length"]
@@ -196,7 +142,6 @@ def predict_video(item, models, ckpt, cfg, trims):
 
 
 def video_judgement(item):
-    """p4와 같은 방법: 테스트 구간 확률의 평균에서 가장 높은 클래스"""
     w, classes = item["windows"], item["classes"]
     if len(w) == 0:
         return None
@@ -208,7 +153,6 @@ def video_judgement(item):
 
 
 def compare_with_p4(windows, run_dir, classes):
-    """p4의 test_predictions.csv(시드별)를 시드 평균해 같은 구간의 확률과 비교한다. 최대 차이를 돌려준다"""
     path = Path(run_dir) / "test" / "test_predictions.csv"
     if not path.exists() or len(windows) == 0:
         return None
@@ -221,14 +165,11 @@ def compare_with_p4(windows, run_dir, classes):
     return {"missing": 0, "max_diff": float(diff), "windows": len(m)}
 
 
-# ---------------------------------------------------------------- 그리기
-
 def frame_x(t, n):
     return TRACK_L + (TRACK_R - TRACK_L) * t / max(n, 1)
 
 
 def build_strip(item):
-    """아래 띠: 영상 전체의 예측과 맞음/틀림 (지금 위치 표시는 프레임마다 따로 그린다)"""
     img = Image.new("RGB", (OUT_W, STRIP_H), BG_STRIP)
     d = ImageDraw.Draw(img)
     n, classes = item["n"], item["classes"]
@@ -248,7 +189,6 @@ def build_strip(item):
         x = frame_x(s * item["fps"], n)
         d.line([(x, 132), (x, 140)], fill=MUTED, width=2)
         d.text((x - 10, 144), f"{s:g}s", font=font(18), fill=MUTED)
-    # 범례
     x, y = 32, 200
     for c in classes:
         d.rectangle([x, y + 6, x + 26, y + 30], fill=CLASS_COLORS[c])
@@ -288,7 +228,7 @@ def draw_panel(item, t, index, total):
     p = item["pred"][t]
     probs = item["probs"][t]
     d.text((x0 + 22, 222), ko_en(classes[p]) if p >= 0 else "-", font=font(42, True), fill=WHITE)
-    if p >= 0:                                 # 확신도 = 가장 높은 확률. 예측 상자 오른쪽에
+    if p >= 0:
         conf = f"{probs[p] * 100:.0f}%"
         d.text((x1 - 22 - d.textlength(conf, font=font(36, True)), 230), conf, font=font(36, True), fill=WHITE)
     d.text((x0, 306), state_text, font=font(26, True), fill=WHITE if state in ("correct", "wrong") else MUTED)
@@ -317,7 +257,6 @@ def draw_panel(item, t, index, total):
 
 
 def draw_hands(frame, item, t):
-    """처리한 손 좌표(원래 화면 기준 0~1)를 영상 위에 그린다. 손 칸마다 색이 다르다"""
     pts_all = item["data"]["image"][t]
     for k, hand in enumerate(HAND_SLOTS):
         if not item["valid"][t, k]:
@@ -336,7 +275,6 @@ def draw_hands(frame, item, t):
 
 
 def draw_judgement(canvas_bgr, judge):
-    """영상 끝: 영상 전체 판정을 영상 가운데에 겹쳐 그린다"""
     img = Image.fromarray(cv2.cvtColor(canvas_bgr, cv2.COLOR_BGR2RGB))
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(overlay)
@@ -371,7 +309,6 @@ def intro_frame(classes, n_videos):
 
 
 def longest_run_middle(state, key, kept):
-    """state == key 인 가장 긴 연속 구간의 가운데 프레임 (없으면 None)"""
     best, start, best_len = None, None, 0
     for t in range(len(state) + 1):
         on = t < len(state) and state[t] == key and kept[t]
@@ -384,11 +321,7 @@ def longest_run_middle(state, key, kept):
     return best
 
 
-# ---------------------------------------------------------------- 영상 쓰기
-
 class Writer:
-    """ffmpeg가 있으면 H.264, 없으면 OpenCV mp4v. OpenCV는 한글 경로에 못 쓰므로 임시 파일에 쓰고 옮긴다"""
-
     def __init__(self, path, fps):
         self.path, self.ffmpeg = Path(path), shutil.which("ffmpeg")
         if self.ffmpeg:
@@ -436,7 +369,7 @@ def render_clip(writer, item, index, total, snap_dir, max_frames=None):
     cur, frame = -1, None
     saved = []
     for t in range(n):
-        j = min(int(round(t * v_fps / item["fps"])), v_n - 1)     # 처리한 프레임 t와 같은 시각의 원본 프레임
+        j = min(int(round(t * v_fps / item["fps"])), v_n - 1)
         while cur < j:
             ok, f = cap.read()
             if not ok:
@@ -464,8 +397,6 @@ def render_clip(writer, item, index, total, snap_dir, max_frames=None):
         saved.append(path)
     return saved
 
-
-# ---------------------------------------------------------------- 실행
 
 def frames_table(item):
     classes = item["classes"]

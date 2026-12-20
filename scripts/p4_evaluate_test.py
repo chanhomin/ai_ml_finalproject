@@ -1,35 +1,3 @@
-"""
-p4_evaluate_test.py
-p3 --final로 저장한 최종 모델을 테스트 영상으로 한 번만 평가한다.
-(실행 순서: p1 -> p1_2 -> p2 -> p3 --cv (설정 비교) -> p3 --final (최종 모델) -> p4)
-
-왜 따로 두나
-  테스트 결과를 보고 모델이나 설정을 고치면, 테스트는 더 이상 "처음 보는 영상"이 아니게 된다.
-  그래서 p3(학습·비교)는 테스트를 읽지 않는다. 최종 모델을 먼저 정한 뒤, 이 스크립트로 한 번만 본다.
-
-입력:  results/runs/<실행>/seed*/final.pth      (p3 --final. 모델과 정규화 통계)
-       data/dataset/<데이터셋>/X_test.npy 등    (p2. 테스트 영상의 구간)
-정규화: p2가 저장한 X_test는 p2의 학습 영상 통계로 정규화돼 있다. 정규화 전 값으로 되돌린 뒤
-        최종 모델의 통계(학습·검증 영상 전체)로 다시 정규화한다. 교차 검증의 겹마다 한 것과 같은 방법이다.
-지표 (교차 검증과 같은 방식)
-  시드마다 구간 정확도, 클래스 평균 정확도, 영상 정확도를 구해 평균 ± 표준편차
-  영상 판정: 시드들의 구간 확률을 영상마다 평균해 가장 높은 클래스 (test_videos.csv)
-지름길 확인 (shortcut.csv)
-  썰기가 아닌 테스트 구간 중 한 손이 있는 구간에서 그 손(좌표와 검출 표시)을 지우면 썰기로 바뀌는 비율.
-  오른손을 지웠을 때 이 비율이 높으면 모델이 "오른손이 없으면 썰기"로 판단하는 것이고,
-  칼 든 손이 거의 안 잡힌 테스트 썰기의 정답은 동작을 알아본 증거가 되지 못한다. 왼손을 지운 결과는 비교용이다.
-
-출력:  results/runs/<실행>/test/
-         test_predictions.csv        구간마다 정답, 예측, 확률 (시드별)
-         test_videos.csv             영상마다 판정 (시드 확률 평균), 맞힌 시드 수, 손 검출률
-         test_confusion_window.png   혼동 행렬, 구간 단위 (시드를 모두 합침)
-         test_confusion_video.png    혼동 행렬, 영상 단위
-         seeds.csv, shortcut.csv, summary.json
-       results/experiments.csv 에 한 줄 추가 (run = <실행>_test, eval = test)
-
-실행:  python scripts/p4_evaluate_test.py --run gru_base_wrist_final --note "최종 모델 테스트"
-       테스트는 한 번만 본다. 이미 본 실행은 --overwrite 없이는 다시 돌지 않는다 (다시 본다면 그 이유를 적어 둔다).
-"""
 import argparse
 import json
 import sys
@@ -48,12 +16,11 @@ import analysis as A
 import p3_train_mlp as P3
 from config import DATASET_DIR, HAND_SLOTS, RUNS_DIR
 
-SHORTCUT_CLASS = "slice"     # 지름길로 의심하는 예측 ("손이 없으면 썰기")
-HAND_PRESENT_PCT = 50.0      # 지름길 확인에 쓰는 구간: 지울 손이 구간 프레임의 이 % 이상에서 잡힌 구간
+SHORTCUT_CLASS = "slice"
+HAND_PRESENT_PCT = 50.0
 
 
 def load_final_models(run_dir):
-    """p3 --final이 저장한 시드별 모델과 정규화 통계"""
     paths = sorted(Path(run_dir).glob("seed*/final.pth"))
     if not paths:
         raise SystemExit(f"[오류] {P3.rel(run_dir)}/seed*/final.pth 가 없습니다. p3 --final을 먼저 실행하세요.")
@@ -71,7 +38,6 @@ def load_final_models(run_dir):
 
 
 def prepare_split(dataset_dir, mean, std, split="test"):
-    """p2의 구간을 정규화 전 값으로 되돌린 뒤 최종 모델의 통계로 다시 정규화한다"""
     part = A.load_split(dataset_dir, split)
     if part is None or len(part[1]) == 0:
         raise SystemExit(f"[오류] {P3.rel(dataset_dir)}에 {split} 세트가 없습니다. 테스트 영상을 넣고 p1 -> p1_2 -> p2를 실행하세요.")
@@ -82,7 +48,6 @@ def prepare_split(dataset_dir, mean, std, split="test"):
 
 
 def remove_hand(X, slot, n_hands=len(HAND_SLOTS)):
-    """정규화된 X에서 한 손을 지운다: 좌표는 0(손이 없을 때 넣는 값과 같음), 검출 표시는 0"""
     X = X.copy()
     n_coords = X.shape[2] - n_hands
     per_hand = n_coords // n_hands
@@ -103,7 +68,6 @@ def split_metrics(pdf, classes):
 
 
 def shortcut_check(models, X, meta, classes):
-    """썰기가 아닌 구간에서 한 손을 지우면 썰기로 바뀌는 비율 (시드마다)"""
     target = classes.index(SHORTCUT_CLASS)
     rows = []
     for slot, hand in enumerate(HAND_SLOTS):
@@ -121,7 +85,6 @@ def shortcut_check(models, X, meta, classes):
 
 
 def evaluate(run_dir, dataset_dir, out_dir):
-    """최종 모델을 dataset_dir의 test 세트로 평가해 out_dir에 저장한다. 요약 dict를 돌려준다"""
     models = load_final_models(run_dir)
     ckpt = models[0][2]
     classes = ckpt["classes"]

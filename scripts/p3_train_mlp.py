@@ -1,89 +1,3 @@
-"""
-p3_train_mlp.py
-베이스라인 MLP를 시드 여러 개로 학습하고, 검증 세트로 진단한다. (실행 순서: p1 -> p1_2 -> p2 -> p3 -> p4)
-
-입력:  data/dataset/<데이터셋 이름>/    (p2 출력. 테스트 세트는 읽지 않는다. 테스트는 p4에서 마지막에 한 번만)
-출력:  results/runs/<실행 이름>/
-         seed42/best.pth               검증 정확도가 가장 높았던 epoch의 모델 (p4, p5가 쓴다)
-         seed42/history.csv            epoch마다 학습·검증 손실과 정확도
-         seed42/val_predictions.csv    검증 구간마다 정답, 예측, 확신도, 클래스별 확률
-         (seed43, seed44도 같음)
-         curves.png                    학습 곡선 (시드별)
-         val_confusion_window.png      검증 혼동 행렬, 구간 단위 (첫 번째 시드의 모델)
-         val_confusion_video.png       검증 혼동 행렬, 영상 단위 (구간 확률을 영상마다 평균)
-         val_videos.csv                검증 영상마다 판정 (첫 번째 시드)
-         val_groups.csv                조건별 검증 정확도: 클래스, 세션, 각도, 사람, 두 손 검출률 (시드 평균)
-         seeds.csv, summary.json       시드마다의 결과와 평균 ± 표준편차
-       results/experiments.csv 에 한 줄 추가 (실험 표와 비교 실험 표의 원본)
-
-베이스라인 설정 (제공된 코드와 같다)
-  Flatten -> Linear(L x F, 128) -> ReLU -> Linear(128, 64) -> ReLU -> Linear(64, 클래스 수)
-  Cross-Entropy, Adam 학습률 0.001, 배치 16, 30 epoch
-바꾼 점
-  - 입력 크기와 클래스 수를 데이터셋에서 읽는다 (원래는 30 x 99, 2클래스로 고정)
-  - 마지막 epoch가 아니라 검증 정확도가 가장 높았던 epoch의 모델을 저장한다
-  - 같은 설정을 시드 3개로 학습해 평균 ± 표준편차를 낸다 (차이가 우연인지 구별하려고)
-  - 기본 장치는 CPU. 작은 모델이라 충분히 빠르고, CPU에서는 같은 시드면 결과가 똑같이 나온다
-
-다른 모델: --model cnn (시간축 1D-CNN, ActionCNN 설명 참고)
-          --model gru (프레임을 순서대로 읽는 GRU, ActionGRU 설명 참고)
-  베이스라인 결과에서 진단(예: 과적합, 시간 순서를 못 봄, 반복 동작이 약함)이 나온 뒤에 바꿔 본다.
-  처음부터 쓰면 "왜 이 모델인가"에 답할 근거가 없다. 같은 진단에 답하는 두 구조(CNN, GRU)를
-  같은 조건으로 비교하고 더 나은 쪽을 고르면, 그 비교가 "왜 골랐나"의 근거가 된다.
-
-교차 검증 (--cv): 영상 하나씩 빼기 (leave-one-video-out)
-  왜: 기본 분할은 클래스마다 검증 영상이 1개라서 클래스별 정확도가 곧 영상 하나의 결과다.
-      mlp_base에서 시드를 바꿔도 영상 단위 정확도는 75%로 같았다. 결과를 크게 바꾸는 것은 시드보다
-      어느 영상이 검증에 들어갔는지다. 영상 4개로는 모델·설정 비교의 차이가 우연인지 알 수 없다.
-  방법: 학습·검증 영상(세션 A, B) 전체에서 영상 하나를 빼 두고 나머지로 학습한 뒤, 빼 둔 영상의 구간을 예측한다.
-        영상 수만큼(겹 = 영상 수) 반복하면 모든 영상이 한 번씩, 학습에 쓰이지 않은 상태로 평가된다.
-        테스트(세션 C)는 여기서도 읽지 않는다.
-  - 정규화: 겹마다 그 겹의 학습 구간으로 평균·표준편차를 다시 구한다 (빼 둔 영상의 값이 섞이지 않게).
-    p2가 저장한 X를 norm_stats로 정규화 전 값으로 되돌린 뒤 다시 정규화한다.
-  - epoch: 빼 둔 영상의 정확도로 epoch를 고르면 평가할 영상을 보고 모델을 고르는 셈이다.
-    그래서 정해 둔 epoch(--epochs)까지 학습한 마지막 모델로 평가한다.
-  - 지표 (겹을 모두 합쳐서, 시드마다 구한 뒤 평균 ± 표준편차)
-      구간 단위 정확도
-      클래스 평균 정확도: 클래스마다 정확도를 구해 평균. 구간이 많은 클래스(썰기)에 끌려가지 않는다
-      영상 단위 정확도: 영상마다 구간 확률을 평균해 판정. 몇 개 중 몇 개를 맞혔는지
-  - 모델은 저장하지 않는다 (평가와 비교용). p4에 쓸 모델은 --final로 만든다.
-  출력: results/runs/<모델>_<데이터셋>_cv/
-         cv_predictions.csv         빼 둔 영상의 구간마다 예측 (시드별, fold = 몇 번째 겹)
-         cv_videos.csv              영상마다 판정 (시드들의 확률 평균), 맞힌 시드 수, 손 검출률
-         cv_history.csv             겹·시드·epoch마다 학습 정확도와 빼 둔 영상의 정확도 (기록만, epoch 고르기에는 안 씀)
-         cv_curves.png              위 기록을 겹끼리 합친 학습 곡선
-         cv_confusion_window.png    혼동 행렬, 구간 단위 (시드를 모두 합침)
-         cv_confusion_video.png     혼동 행렬, 영상 단위
-         cv_groups.csv, seeds.csv, summary.json
-       results/experiments.csv 에 한 줄 추가 (eval 열 = cv, 지표는 cv_로 시작하는 열)
-
-최종 모델 (--final): 교차 검증으로 고른 설정을 학습·검증 영상 전체로 다시 학습한다
-  왜: 교차 검증의 모델은 겹마다 영상 하나를 빼고 학습한 것이라 저장하지 않는다. 테스트에는 가진 영상을 모두 배운 모델을 쓴다.
-  방법: 교차 검증의 한 겹과 똑같다 (train_fold, --epochs까지 학습한 마지막 모델). 빼 둔 영상이 없는 것만 다르다.
-        epoch를 고를 검증 영상이 없으므로, 교차 검증에서 평가한 "정해 둔 epoch" 방법을 그대로 쓴다.
-        정규화 통계는 전체 학습 구간으로 다시 구해 모델 파일과 norm_stats.npz에 함께 저장한다 (p4가 테스트 구간에 같은 값을 쓴다).
-  출력: results/runs/<모델>_<데이터셋>_final/
-         seed42/final.pth, seed42/history.csv  (시드마다)
-         norm_stats.npz, seeds.csv, summary.json
-       results/experiments.csv 에 한 줄 추가 (eval 열 = final)
-  테스트 평가는 p4_evaluate_test.py에서 한 번만 한다.
-
-테스트를 본 뒤 원인을 확인하는 실험 (최종 모델은 바꾸지 않는다, 2026-12-20)
-  --dropout P    실험 5 (과적합): 분류층 바로 앞에 dropout P. 0이면(기본) 지금까지와 계산이 똑같다
-  --hand-drop P  실험 6 (손 검출 지름길): 학습할 때 두 손이 다 잡힌 구간마다 확률 P로 한 손을 지운다
-                 (좌표 0, 검출 표시 0. p4의 손 지우기 시험과 같은 방법). 라벨은 그대로라서
-                 "한 손만 남으면 썰기"라는 지름길이 맞지 않게 된다. 0이면(기본) 지우지 않는다
-  --cv는 빼 둔 영상에서도 손 지우기 시험을 한다 (cv_shortcut.csv): 썰기가 아닌 구간에서 한 손을 지우면
-  썰기로 바뀌는 비율. 테스트를 쓰지 않고 지름길의 크기를 잰다
-
-실행:  python scripts/p3_train_mlp.py --data base --note "베이스라인"
-       python scripts/p3_train_mlp.py --data base --cv --note "교차 검증 베이스라인"
-       python scripts/p3_train_mlp.py --data base_wrist --model gru --final --note "최종 모델"
-       python scripts/p3_train_mlp.py --data base_nofilter --note "비교 B: 떨림 제거 없음"
-       python scripts/p3_train_mlp.py --data base --model cnn --note "실험 1: <진단> -> 1D-CNN"
-       python scripts/p3_train_mlp.py --data base --model gru --note "실험 1: <진단> -> GRU"
-       같은 실행 이름으로 다시 돌리려면 --overwrite (experiments.csv의 예전 줄도 바뀐다)
-"""
 import argparse
 import json
 import random
@@ -110,19 +24,15 @@ BATCH_SIZE = 16
 EPOCHS = 30
 LEARNING_RATE = 0.001
 
-# 손 지우기 시험의 기준 (p4_evaluate_test.py와 같다)
-SHORTCUT_CLASS = "slice"     # 지름길로 의심하는 예측 ("한 손만 남으면 썰기")
-HAND_PRESENT_PCT = 50.0      # 지울 손이 구간 프레임의 이 % 이상에서 잡힌 구간만 본다
+SHORTCUT_CLASS = "slice"
+HAND_PRESENT_PCT = 50.0
 
 
 def make_dropout(p):
-    """분류층 바로 앞의 dropout (실험 5). 0이면 아무것도 하지 않는 층이라 예전 모델과 계산·저장 형식이 같다"""
     return nn.Dropout(p) if p > 0 else nn.Identity()
 
 
 class ActionMLP(nn.Module):
-    """제공된 베이스라인 MLP와 같은 구조. 입력 크기와 클래스 수만 데이터에서 정한다"""
-
     def __init__(self, seq_length, num_features, num_classes, dropout=0.0):
         super().__init__()
         self.network = nn.Sequential(
@@ -140,22 +50,6 @@ class ActionMLP(nn.Module):
 
 
 class ActionCNN(nn.Module):
-    """시간축 1D-CNN. 베이스라인을 진단한 뒤 바꿔 볼 후보 (--model cnn)
-
-    MLP는 구간 전체(L x F)를 한 줄로 펼쳐서 보므로, 같은 동작이 몇 프레임 늦게 시작하면
-    전혀 다른 입력 자리에 들어간다. 1D-CNN은 작은 창(KERNEL 프레임)을 시간축으로 밀면서
-    같은 가중치를 쓰므로, 동작이 구간 어디서 나와도 같은 패턴으로 잡는다. 가중치를 공유해서
-    파라미터도 MLP보다 훨씬 적다 (입력 128, 4클래스 기준 61,828개 vs MLP 500,164개).
-
-    (N, L, F) -> Conv1d(F, 64, 5) -> ReLU -> Conv1d(64, 64, 5) -> ReLU -> 시간축 평균 -> Linear(64, 클래스 수)
-    - 가장자리를 0으로 채우지 않는다(padding 없음). 0은 "학습 평균 위치, 손 없음"이라는 뜻이 되어 버린다.
-      그래서 시간 길이가 30 -> 26 -> 22로 줄고, 그 22개 위치의 특징을 평균한다.
-    - 한 출력이 보는 범위는 9프레임(0.3초)이다. 30fps에서 4Hz 칼질 한 번(7.5프레임)이 들어간다.
-      젓기 한 바퀴(1Hz면 30프레임)처럼 긴 패턴은 평균 단계에서만 합쳐진다. 젓기가 약하게 나오면
-      층을 늘리거나 KERNEL을 키워 보는 범위를 넓히는 것이 다음 후보다.
-    - 학습 설정(손실, Adam, 학습률, 배치, epoch, 시드)은 MLP와 같다. 차이가 구조에서만 나오게 하려고.
-    - 시간 길이(seq_length)와 상관없이 파라미터 수가 같다 (60프레임 구간에도 그대로 쓸 수 있다).
-    """
     CHANNELS = 64
     KERNEL = 5
 
@@ -174,24 +68,11 @@ class ActionCNN(nn.Module):
         self.drop = make_dropout(dropout)
 
     def forward(self, x):
-        h = self.features(x.transpose(1, 2))     # Conv1d는 (N, 특징, 시간) 순서를 받는다
-        return self.classifier(self.drop(h.mean(dim=2)))    # 시간축 평균 -> (N, 64)
+        h = self.features(x.transpose(1, 2))
+        return self.classifier(self.drop(h.mean(dim=2)))
 
 
 class ActionGRU(nn.Module):
-    """GRU (순환 신경망). 베이스라인을 진단한 뒤 바꿔 볼 후보 (--model gru)
-
-    프레임을 1번부터 순서대로 하나씩 읽으며 "기억"(크기 64)을 갱신하고, 마지막 프레임까지 읽은 뒤의
-    기억으로 동작을 판정한다. 1D-CNN이 9프레임 창으로 짧은 패턴을 찾는다면, GRU는 구간 전체의
-    순서를 본다 (젓기 한 바퀴, 뒤집기의 들기 -> 돌리기 -> 내려놓기).
-
-    (N, L, F) -> GRU(F, 64, 1층) -> 마지막 기억 (N, 64) -> Linear(64, 클래스 수)
-    - 파라미터: GRU는 게이트 3개마다 입력용·기억용 가중치와 편향을 가진다.
-      3 x (64 x 128 + 64 x 64 + 64 + 64) = 37,248, 여기에 Linear 260 -> 37,508개 (입력 128, 4클래스)
-    - 프레임을 하나씩 차례로 처리하므로 MLP, CNN보다 학습이 느리다.
-    - 학습 설정(손실, Adam, 학습률, 배치, epoch, 시드)은 MLP, CNN과 같다.
-    - 시간 길이(seq_length)와 상관없이 파라미터 수가 같다.
-    """
     HIDDEN = 64
 
     def __init__(self, seq_length, num_features, num_classes, dropout=0.0):
@@ -201,11 +82,10 @@ class ActionGRU(nn.Module):
         self.drop = make_dropout(dropout)
 
     def forward(self, x):
-        _, h_last = self.gru(x)                  # h_last: (층 수 1, N, 64), 마지막 프레임까지 읽은 뒤의 기억
+        _, h_last = self.gru(x)
         return self.classifier(self.drop(h_last[-1]))
 
 
-# 진단에 따라 모델을 바꿀 때 여기에 등록한다. 체크포인트에 이름이 저장되므로 p4, p5는 그대로 쓴다
 MODELS = {"mlp": ActionMLP, "cnn": ActionCNN, "gru": ActionGRU}
 
 
@@ -214,7 +94,6 @@ def build_model(name, seq_length, num_features, num_classes, dropout=0.0):
 
 
 def load_checkpoint(path, device="cpu"):
-    """p4, p5에서 쓰는 모델 불러오기 (dropout은 평가 때 꺼지지만, 저장한 값으로 같은 구조를 만든다)"""
     ckpt = torch.load(path, map_location=device, weights_only=False)
     model = build_model(ckpt["model"], ckpt["seq_length"], ckpt["num_features"], len(ckpt["classes"]),
                         ckpt.get("dropout", 0.0))
@@ -236,7 +115,6 @@ def set_seed(seed):
 
 
 def predict(model, X, num_classes, device, batch=256):
-    """구간마다 클래스별 확률 (softmax)"""
     model.eval()
     out = []
     with torch.no_grad():
@@ -247,7 +125,6 @@ def predict(model, X, num_classes, device, batch=256):
 
 
 def remove_hand(X, slot, n_hands=len(HAND_SLOTS)):
-    """정규화된 X에서 한 손을 지운다: 좌표는 0(손이 없을 때 넣는 값과 같음), 검출 표시는 0 (p4와 같은 방법)"""
     X = X.copy()
     n_coords = X.shape[2] - n_hands
     per_hand = n_coords // n_hands
@@ -257,10 +134,6 @@ def remove_hand(X, slot, n_hands=len(HAND_SLOTS)):
 
 
 def make_hand_drop(p, seed, n_hands=len(HAND_SLOTS)):
-    """실험 6의 손 지우기 증강. 학습 배치에서 두 손이 다 잡힌 구간(구간 프레임의 절반 이상)마다 확률 p로
-    둘 중 한 손을 골라 지운다 (좌표 0, 검출 표시 0). 한 손만 잡힌 구간은 그대로 둔다: 손이 하나도 없는
-    구간을 만들지 않고, "한 손만 남은 구간"에 썰기 아닌 라벨이 붙게 하려는 것이다.
-    난수는 따로 만든 생성기를 써서, 셔플·가중치 초기화의 난수와 섞이지 않는다"""
     if p <= 0:
         return None
     gen = torch.Generator().manual_seed(10_000 + seed)
@@ -325,7 +198,7 @@ def train_one_seed(seed, data, classes, args, device, seed_dir):
         val_loss, val_acc = run_epoch(model, val_loader, criterion, device)
         history.append({"epoch": epoch, "train_loss": train_loss, "val_loss": val_loss,
                         "train_acc": train_acc, "val_acc": val_acc})
-        if val_acc > best_acc:            # 같은 값이면 먼저 나온 epoch를 남긴다
+        if val_acc > best_acc:
             best_acc, best_epoch = val_acc, epoch
             best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
         if epoch == 1 or epoch % 5 == 0 or epoch == args.epochs:
@@ -344,7 +217,6 @@ def train_one_seed(seed, data, classes, args, device, seed_dir):
 
 
 def append_experiment(row, overwrite):
-    """results/experiments.csv에 한 줄 추가. 같은 실행 이름을 --overwrite로 다시 돌리면 예전 줄을 바꾼다"""
     EXPERIMENTS_CSV.parent.mkdir(parents=True, exist_ok=True)
     new = pd.DataFrame([row])
     if EXPERIMENTS_CSV.exists():
@@ -352,7 +224,6 @@ def append_experiment(row, overwrite):
         if overwrite:
             old = old[old["run"] != row["run"]]
         new = pd.concat([old, new], ignore_index=True)
-    # eval 열(val = 기본 분할의 검증 영상, cv = 교차 검증)은 run 바로 뒤에 둔다. 열이 생기기 전의 줄은 val
     new["eval"] = new["eval"].fillna("val") if "eval" in new else "val"
     cols = [c for c in new.columns if c != "eval"]
     cols.insert(cols.index("run") + 1, "eval")
@@ -370,7 +241,6 @@ def prepare_run_dir(run, overwrite):
 
 
 def base_row(run, eval_name, args, cfg, params):
-    """experiments.csv 한 줄의 공통 부분 (데이터셋과 학습 설정)"""
     return {"time": datetime.now().strftime("%Y-%m-%d %H:%M"), "run": run, "eval": eval_name,
             "data": args.data, "model": args.model,
             "features": cfg["features"], "src": cfg["src"] or "-", "split_by": cfg["split_by"],
@@ -381,11 +251,7 @@ def base_row(run, eval_name, args, cfg, params):
             "params": params, "dropout": getattr(args, "dropout", 0.0), "hand_drop": getattr(args, "hand_drop", 0.0)}
 
 
-# ---------------------------------------------------------------- 교차 검증 (--cv)
-
 def norm_fit(coords):
-    """p2와 같은 방법: 손이 없던 자리(NaN)를 빼고 좌표마다 평균·표준편차.
-    한 번도 값이 없던 좌표는 평균 0, 표준편차가 0에 가까우면 1"""
     flat = coords.reshape(-1, coords.shape[-1])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
@@ -396,14 +262,11 @@ def norm_fit(coords):
 
 
 def norm_apply(coords, masks, mean, std):
-    """p2의 normalize와 같다: z-score를 한 뒤 손이 없던 자리를 0(= 학습 평균)으로, 검출 표시를 뒤에 붙인다"""
     x = np.nan_to_num((coords - mean) / std, nan=0.0)
     return np.concatenate([x, masks], axis=2).astype(np.float32)
 
 
 def denormalize(X, mean, std, n_hands):
-    """p2가 저장한 X에서 정규화 전 좌표(손이 없던 자리는 NaN)와 검출 표시를 되돌린다.
-    X의 마지막 n_hands개 특징이 손마다의 검출 표시이고, 표시가 0인 손의 좌표는 원래 NaN이었다"""
     n_coords = X.shape[2] - n_hands
     per_hand = n_coords // n_hands
     coords = X[..., :n_coords] * std + mean
@@ -414,9 +277,6 @@ def denormalize(X, mean, std, n_hands):
 
 
 def train_fold(seed, X_tr, y_tr, X_te, y_te, num_classes, args, device):
-    """교차 검증 한 겹: 정해 둔 epoch까지 학습하고 마지막 모델을 돌려준다.
-    epoch마다 빼 둔 영상의 손실·정확도도 기록하지만, epoch를 고르는 데는 쓰지 않는다.
-    X_te가 None이면 빼 둔 영상 없이 학습만 한다 (--final: 교차 검증과 똑같은 방법으로 전체 영상 학습)"""
     set_seed(seed)
     loader = DataLoader(TensorDataset(torch.from_numpy(X_tr), torch.from_numpy(y_tr)),
                         batch_size=args.batch, shuffle=True, generator=torch.Generator().manual_seed(seed))
@@ -438,7 +298,6 @@ def train_fold(seed, X_tr, y_tr, X_te, y_te, num_classes, args, device):
 
 
 def pooled_curves(hist_all, seeds):
-    """겹마다의 기록을 epoch별로 합친다: 학습은 겹 평균, 빼 둔 영상은 구간 수로 가중 평균 (= 모든 겹을 합친 정확도)"""
     histories = {}
     for seed in seeds:
         h = hist_all[hist_all["seed"] == seed]
@@ -453,8 +312,6 @@ def pooled_curves(hist_all, seeds):
 
 
 def shortcut_counts(model, X, meta, classes, device):
-    """손 지우기 시험 (p4의 shortcut_check와 같은 기준): 썰기가 아닌 구간 중 지울 손이 잡혀 있던 구간에서
-    그 손을 지우기 전·후에 썰기로 예측한 수. 교차 검증에서는 빼 둔 영상에 쓴다"""
     target = classes.index(SHORTCUT_CLASS)
     rows = []
     for slot, hand in enumerate(HAND_SLOTS):
@@ -470,7 +327,6 @@ def shortcut_counts(model, X, meta, classes, device):
 
 
 def load_trainval(dataset_dir):
-    """p2의 학습·검증 구간을 합치고, 정규화 전 좌표(손이 없던 자리는 NaN)와 검출 표시로 되돌린다. test는 읽지 않는다"""
     parts = {s: A.load_split(dataset_dir, s) for s in ("train", "val")}
     X_all = np.concatenate([parts[s][0] for s in parts])
     y_all = np.concatenate([parts[s][1] for s in parts])
@@ -483,8 +339,8 @@ def load_trainval(dataset_dir):
 def run_cv(args, dataset_dir, cfg, classes, device):
     if cfg["split_by"] != "video":
         raise SystemExit("[오류] --cv는 영상 단위로 나눈 데이터셋에만 씁니다 (p2 --split-by video).")
-    X_all, y_all, meta, coords, masks = load_trainval(dataset_dir)          # test는 읽지 않는다
-    videos = list(dict.fromkeys(meta.sort_values(["y", "video"])["video"]))     # 클래스 순서, 그 안에서 이름 순서
+    X_all, y_all, meta, coords, masks = load_trainval(dataset_dir)
+    videos = list(dict.fromkeys(meta.sort_values(["y", "video"])["video"]))
 
     run = args.run or f"{args.model}_{args.data}_cv"
     run_dir = prepare_run_dir(run, args.overwrite)
@@ -500,7 +356,7 @@ def run_cv(args, dataset_dir, cfg, classes, device):
     start = time.time()
     for k, video in enumerate(videos, 1):
         te = (meta["video"] == video).to_numpy()
-        mean, std = norm_fit(coords[~te])                  # 이 겹의 학습 구간으로만
+        mean, std = norm_fit(coords[~te])
         X_tr, X_te = norm_apply(coords[~te], masks[~te], mean, std), norm_apply(coords[te], masks[te], mean, std)
         fold_preds = []
         for seed in args.seeds:
@@ -510,7 +366,6 @@ def run_cv(args, dataset_dir, cfg, classes, device):
             pdf.insert(1, "fold", k)
             fold_preds.append(pdf)
             hists.append(hist.assign(seed=seed, fold=k, video=video))
-            # 손 지우기 시험 (예측만 한다. 다음 시드는 set_seed로 난수를 다시 맞추므로 학습 결과에 영향 없음)
             sc_rows += [dict(r, seed=seed, fold=k, video=video)
                         for r in shortcut_counts(model, X_te, meta[te], classes, device)]
         preds += fold_preds
@@ -526,7 +381,6 @@ def run_cv(args, dataset_dir, cfg, classes, device):
                                                     "train_acc", "val_acc", "val_windows"]]
     hist_all.round(5).to_csv(run_dir / "cv_history.csv", index=False, encoding="utf-8-sig")
 
-    # ---- 시드마다 겹을 모두 합친 지표
     records = []
     last = hist_all[hist_all["epoch"] == args.epochs]
     for seed in args.seeds:
@@ -544,7 +398,6 @@ def run_cv(args, dataset_dir, cfg, classes, device):
     seeds_df.round(2).to_csv(run_dir / "seeds.csv", index=False)
     stats = {k: A.mean_std(seeds_df[k]) for k in seeds_df.columns if k != "seed"}
 
-    # ---- 손 지우기 시험: 겹을 모두 합쳐 시드·손마다 비율 (p4의 shortcut.csv와 같은 열)
     sc = pd.DataFrame(sc_rows)
     sc.to_csv(run_dir / "cv_shortcut_folds.csv", index=False, encoding="utf-8-sig")
     sc_sum = sc.groupby(["removed_hand", "seed"], sort=False)[["windows", "slice_before", "slice_after", "changed"]].sum()
@@ -556,9 +409,8 @@ def run_cv(args, dataset_dir, cfg, classes, device):
     sc_stats = {(hand, col): A.mean_std(g[col]) for hand, g in sc_seed.groupby("removed_hand", sort=False)
                 for col in ("slice_before_%", "slice_after_%", "changed_%")}
 
-    # ---- 영상마다: 시드들의 확률을 평균해 판정, 시드마다 맞혔는지, 손 검출률
     vids = A.video_level(all_preds, classes)
-    vids["windows"] //= len(args.seeds)              # 시드마다 같은 구간이 반복되므로 영상의 구간 수로 되돌린다
+    vids["windows"] //= len(args.seeds)
     seed_hits =pd.concat([A.video_level(all_preds[all_preds["seed"] == s], classes) for s in args.seeds])
     vids["seeds_correct"] = vids["video"].map(seed_hits.groupby("video")["correct"].sum()).astype(int)
     one_seed = all_preds[all_preds["seed"] == args.seeds[0]]
@@ -603,7 +455,6 @@ def run_cv(args, dataset_dir, cfg, classes, device):
             row[f"cv_shortcut_{hand}_removed_{col}"] = round(m, 1)
     append_experiment(row, args.overwrite)
 
-    # ---- 화면 요약
     print(f"\n===== '{run}' 교차 검증 결과 (영상 {len(videos)}개를 하나씩 빼서 평가, "
           f"시드 {len(args.seeds)}개 평균 ± 표준편차) =====")
     print(f"  구간 단위 정확도       {A.fmt(*stats['cv_acc'])}%   (구간 {len(X_all)}개)")
@@ -630,15 +481,10 @@ def run_cv(args, dataset_dir, cfg, classes, device):
     print(f"\n결과 -> {rel(run_dir)}/   실험 기록 -> {rel(EXPERIMENTS_CSV)}")
 
 
-# ---------------------------------------------------------------- 최종 모델 (--final)
-
 def run_final(args, dataset_dir, cfg, classes, device):
-    """교차 검증으로 고른 설정을 학습·검증 영상 전체로 다시 학습해 저장한다 (p4가 테스트에 쓴다).
-    교차 검증의 한 겹과 같은 방법이다: 같은 train_fold, 정해 둔 epoch, 마지막 모델. 다른 점은 빼 둔 영상이 없는 것뿐이다.
-    정규화 통계도 전체 학습 구간으로 다시 구해 모델과 함께 저장한다"""
     if cfg["split_by"] != "video":
         raise SystemExit("[오류] --final은 영상 단위로 나눈 데이터셋에만 씁니다 (p2 --split-by video).")
-    X_all, y_all, meta, coords, masks = load_trainval(dataset_dir)          # test는 읽지 않는다
+    X_all, y_all, meta, coords, masks = load_trainval(dataset_dir)
     mean, std = norm_fit(coords)
     X = norm_apply(coords, masks, mean, std)
     videos = list(dict.fromkeys(meta.sort_values(["y", "video"])["video"]))
@@ -726,7 +572,7 @@ def main():
     if args.final:
         run_final(args, dataset_dir, cfg, classes, device)
         return
-    data = {s: A.load_split(dataset_dir, s) for s in ("train", "val", "holdout")}   # test는 읽지 않는다
+    data = {s: A.load_split(dataset_dir, s) for s in ("train", "val", "holdout")}
     has_holdout = data["holdout"] is not None and len(data["holdout"][1]) > 0
 
     run = args.run or f"{args.model}_{args.data}"
@@ -769,7 +615,6 @@ def main():
               + (f", holdout {rec['holdout_acc']:.1f}%" if has_holdout else "")
               + f"  [{time.time() - start:.0f}초]")
 
-    # ---- 그림과 표 (그림은 첫 번째 시드의 모델, 조건별 정확도는 시드 평균)
     first = preds[0]
     A.plot_curves(histories, run_dir / "curves.png", run)
     A.plot_confusion(A.confusion(first["y"], first["pred_idx"], len(classes)), classes,
@@ -808,7 +653,6 @@ def main():
     row["note"] = args.note
     append_experiment(row, args.overwrite)
 
-    # ---- 화면 요약
     print(f"\n===== '{run}' 검증 결과 (시드 {len(args.seeds)}개 평균 ± 표준편차) =====")
     print(f"  구간 단위 정확도      {A.fmt(*stats['val_acc'])}%")
     print(f"  영상 단위 정확도      {A.fmt(*stats['val_video_acc'])}%")
