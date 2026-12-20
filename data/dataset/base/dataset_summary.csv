@@ -1,0 +1,13 @@
+﻿split,label,videos,windows,dropped_windows
+train,slice,6,338,0
+train,stir,5,128,0
+train,flip,3,160,0
+train,pour,5,69,1
+val,slice,2,117,0
+val,stir,1,9,0
+val,flip,1,66,0
+val,pour,1,7,0
+test,slice,1,50,0
+test,stir,1,56,0
+test,flip,1,30,3
+test,pour,1,15,0

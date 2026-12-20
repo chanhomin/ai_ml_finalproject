@@ -1,0 +1,4 @@
+seed,best_epoch,val_acc,last_epoch_val_acc,val_video_acc,train_acc_at_best,acc_slice,acc_stir,acc_flip,acc_pour
+42,6,81.16,80.43,75.0,99.63,100.0,0.0,100.0,100.0
+43,22,80.43,80.43,75.0,100.0,100.0,0.0,98.88,100.0
+44,30,84.06,84.06,75.0,100.0,100.0,34.62,95.51,83.33

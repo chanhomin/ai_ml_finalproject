@@ -1,0 +1,49 @@
+{
+  "name": "base",
+  "created": "2026-12-20T01:57:48",
+  "src": "",
+  "features": "image",
+  "split_by": "video",
+  "seq_length": 30,
+  "stride": 15,
+  "max_missing": 0.3,
+  "trim": {
+    "no_trim": false,
+    "trim_csv": "data/trim.csv",
+    "edge_trim_sec": 2.0,
+    "note": "영상마다 실제로 남긴 범위는 videos.csv의 kept_ranges(초)"
+  },
+  "val_ratio": 0.2,
+  "split_seed": 42,
+  "classes": [
+    "slice",
+    "stir",
+    "flip",
+    "pour"
+  ],
+  "num_features": 128,
+  "feature_layout": "hand slot(right, left) x 21 joints x (x, y, z), then detection mask(right, left)",
+  "postprocess_cutoff_hz": [
+    8.0
+  ],
+  "postprocess_max_gap": [
+    5
+  ],
+  "shapes": {
+    "train": [
+      695,
+      30,
+      128
+    ],
+    "val": [
+      199,
+      30,
+      128
+    ],
+    "test": [
+      151,
+      30,
+      128
+    ]
+  }
+}

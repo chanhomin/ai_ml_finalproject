@@ -1,0 +1,5 @@
+﻿video,y,true,session,angle,person,p_slice,p_stir,p_flip,p_pour,windows,window_acc,pred_idx,pred,confidence,correct,seeds_correct,right_valid_%,left_valid_%,both_hands_%
+flip_C_top_01_p2,2,flip,C,top,p2,0.027885556,0.02286,0.7055778,0.24367332,30,0.711,2,flip,0.7056,True,3,100.0,0.9,0.9
+pour_C_top_01_p2,3,pour,C,top,p2,0.0,0.18909556,0.8106667,0.00023333333,15,0.0,2,flip,0.8107,False,0,99.6,0.0,0.0
+slice_C_top_01_p2,0,slice,C,top,p2,1.0,0.0,0.0,0.0,50,1.0,0,slice,1.0,True,3,1.1,100.0,1.1
+stir_C_top_01_p2,1,stir,C,top,p2,1.1904762e-06,0.0002702381,0.5843119,0.4154119,56,0.0,2,flip,0.5843,False,0,100.0,80.8,80.8

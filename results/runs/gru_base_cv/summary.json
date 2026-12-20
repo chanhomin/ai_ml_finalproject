@@ -1,0 +1,178 @@
+{
+  "run": "gru_base_cv",
+  "eval": "cv (leave-one-video-out)",
+  "dataset": {
+    "name": "base",
+    "created": "2026-12-19T22:05:01",
+    "src": "",
+    "features": "image",
+    "split_by": "video",
+    "seq_length": 30,
+    "stride": 15,
+    "max_missing": 0.3,
+    "trim": {
+      "no_trim": false,
+      "trim_csv": "data/trim.csv",
+      "edge_trim_sec": 2.0,
+      "note": "영상마다 실제로 남긴 범위는 videos.csv의 kept_ranges(초)"
+    },
+    "val_ratio": 0.2,
+    "split_seed": 42,
+    "classes": [
+      "slice",
+      "stir",
+      "flip",
+      "pour"
+    ],
+    "num_features": 128,
+    "feature_layout": "hand slot(right, left) x 21 joints x (x, y, z), then detection mask(right, left)",
+    "postprocess_cutoff_hz": [
+      8.0
+    ],
+    "postprocess_max_gap": [
+      5
+    ],
+    "shapes": {
+      "train": [
+        534,
+        30,
+        128
+      ],
+      "val": [
+        138,
+        30,
+        128
+      ]
+    }
+  },
+  "model": "gru",
+  "params": 37508,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "epochs": 30,
+  "lr": 0.001,
+  "batch": 16,
+  "device": "cpu",
+  "note": "실험 1: MLP가 동작보다 손 위치에 기댐(세션 B 젓기 실패) -> 순서를 읽는 GRU",
+  "videos": [
+    "slice_A_top_01",
+    "slice_A_top_02",
+    "slice_A_top_03",
+    "slice_A_top_04",
+    "slice_B_top_01",
+    "slice_B_top_02",
+    "stir_A_top_01",
+    "stir_A_top_02",
+    "stir_B_top_01",
+    "stir_B_top_02",
+    "stir_B_top_03",
+    "flip_A_top_01",
+    "flip_B_top_01",
+    "flip_B_top_02",
+    "flip_B_top_03",
+    "pour_A_top_01",
+    "pour_A_top_02",
+    "pour_B_top_01",
+    "pour_B_top_02",
+    "pour_B_top_03"
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "cv_acc": 72.61904761904762,
+      "cv_balanced_acc": 63.98857452283444,
+      "cv_video_acc": 80.0,
+      "cv_videos_correct": 16,
+      "train_acc_last": 100.0,
+      "acc_slice": 90.65743944636678,
+      "acc_stir": 21.50537634408602,
+      "acc_flip": 70.35398230088495,
+      "acc_pour": 73.4375
+    },
+    {
+      "seed": 43,
+      "cv_acc": 66.81547619047619,
+      "cv_balanced_acc": 55.87279870261147,
+      "cv_video_acc": 70.0,
+      "cv_videos_correct": 14,
+      "train_acc_last": 100.0,
+      "acc_slice": 85.12110726643598,
+      "acc_stir": 13.978494623655912,
+      "acc_flip": 68.14159292035397,
+      "acc_pour": 56.25
+    },
+    {
+      "seed": 44,
+      "cv_acc": 65.32738095238095,
+      "cv_balanced_acc": 56.29576951527954,
+      "cv_video_acc": 65.0,
+      "cv_videos_correct": 13,
+      "train_acc_last": 100.0,
+      "acc_slice": 78.54671280276817,
+      "acc_stir": 19.35483870967742,
+      "acc_flip": 69.46902654867256,
+      "acc_pour": 57.8125
+    }
+  ],
+  "mean_std": {
+    "cv_acc": [
+      68.25,
+      3.85
+    ],
+    "cv_balanced_acc": [
+      58.72,
+      4.57
+    ],
+    "cv_video_acc": [
+      71.67,
+      7.64
+    ],
+    "cv_videos_correct": [
+      14.33,
+      1.53
+    ],
+    "train_acc_last": [
+      100.0,
+      0.0
+    ],
+    "acc_slice": [
+      84.78,
+      6.06
+    ],
+    "acc_stir": [
+      18.28,
+      3.88
+    ],
+    "acc_flip": [
+      69.32,
+      1.11
+    ],
+    "acc_pour": [
+      62.5,
+      9.5
+    ]
+  },
+  "confused_pairs": [
+    {
+      "true": "stir",
+      "pred": "flip",
+      "count": 169,
+      "rate_%": 60.6
+    },
+    {
+      "true": "slice",
+      "pred": "stir",
+      "count": 119,
+      "rate_%": 13.7
+    },
+    {
+      "true": "flip",
+      "pred": "pour",
+      "count": 102,
+      "rate_%": 15.0
+    }
+  ]
+}

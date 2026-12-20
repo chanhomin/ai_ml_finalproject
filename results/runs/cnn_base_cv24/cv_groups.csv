@@ -1,0 +1,15 @@
+﻿group,value,windows,accuracy_%,mean_confidence
+true,flip,226,77.9,0.935
+true,pour,76,49.1,0.926
+true,slice,455,95.5,0.988
+true,stir,137,35.5,0.847
+session,A,212,92.9,0.968
+session,B,460,71.6,0.938
+session,C,222,76.6,0.95
+angle,top,894,77.9,0.948
+person,me,672,78.3,0.947
+person,p2,222,76.6,0.95
+both_hands_bin,<50%,298,65.5,0.926
+both_hands_bin,50-80%,11,87.9,0.967
+both_hands_bin,80-95%,11,63.6,0.933
+both_hands_bin,95-100%,574,84.4,0.959

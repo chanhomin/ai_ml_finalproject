@@ -1,0 +1,4 @@
+seed,test_acc,test_balanced_acc,test_video_acc,test_videos_correct,acc_slice,acc_stir,acc_flip,acc_pour
+42,49.67,45.83,50.0,2,100.0,0.0,83.33,0.0
+43,45.03,40.0,50.0,2,100.0,0.0,60.0,0.0
+44,39.07,32.5,25.0,1,100.0,0.0,30.0,0.0

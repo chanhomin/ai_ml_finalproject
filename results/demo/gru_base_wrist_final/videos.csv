@@ -1,0 +1,5 @@
+﻿video,label,windows,p_slice,p_stir,p_flip,p_pour,pred,confidence,correct
+slice_C_top_01_p2,slice,50,0.9716,0.0002,0.0002,0.028,slice,0.9716,True
+stir_C_top_01_p2,stir,56,0.5373,0.2963,0.0834,0.083,slice,0.5373,False
+flip_C_top_01_p2,flip,30,0.5177,0.4482,0.0337,0.0004,slice,0.5177,False
+pour_C_top_01_p2,pour,15,0.0241,0.0006,0.9735,0.0018,flip,0.9735,False

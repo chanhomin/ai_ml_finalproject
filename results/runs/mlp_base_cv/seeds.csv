@@ -1,0 +1,4 @@
+seed,cv_acc,cv_balanced_acc,cv_video_acc,cv_videos_correct,train_acc_last,acc_slice,acc_stir,acc_flip,acc_pour
+42,72.62,67.11,80.0,16,100.0,81.66,61.29,70.8,54.69
+43,67.86,58.92,70.0,14,100.0,84.43,21.51,67.26,62.5
+44,72.92,64.65,80.0,16,100.0,88.24,29.03,72.57,68.75

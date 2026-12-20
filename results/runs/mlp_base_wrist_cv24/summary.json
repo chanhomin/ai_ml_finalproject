@@ -1,0 +1,187 @@
+{
+  "run": "mlp_base_wrist_cv24",
+  "eval": "cv (leave-one-video-out)",
+  "dataset": {
+    "name": "base_wrist",
+    "created": "2026-12-20T01:57:54",
+    "src": "",
+    "features": "wrist",
+    "split_by": "video",
+    "seq_length": 30,
+    "stride": 15,
+    "max_missing": 0.3,
+    "trim": {
+      "no_trim": false,
+      "trim_csv": "data/trim.csv",
+      "edge_trim_sec": 2.0,
+      "note": "영상마다 실제로 남긴 범위는 videos.csv의 kept_ranges(초)"
+    },
+    "val_ratio": 0.2,
+    "split_seed": 42,
+    "classes": [
+      "slice",
+      "stir",
+      "flip",
+      "pour"
+    ],
+    "num_features": 128,
+    "feature_layout": "hand slot(right, left) x 21 joints x (x, y, z), then detection mask(right, left)",
+    "postprocess_cutoff_hz": [
+      8.0
+    ],
+    "postprocess_max_gap": [
+      5
+    ],
+    "shapes": {
+      "train": [
+        695,
+        30,
+        128
+      ],
+      "val": [
+        199,
+        30,
+        128
+      ],
+      "test": [
+        151,
+        30,
+        128
+      ]
+    }
+  },
+  "model": "mlp",
+  "params": 500164,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "epochs": 30,
+  "lr": 0.001,
+  "batch": 16,
+  "device": "cpu",
+  "note": "교차 검증, 영상 24개 (세션 C 학습 4개 추가), 손목 기준 좌표",
+  "videos": [
+    "slice_A_top_01",
+    "slice_A_top_02",
+    "slice_A_top_03",
+    "slice_A_top_04",
+    "slice_B_top_01",
+    "slice_B_top_02",
+    "slice_C_top_02_p2",
+    "slice_C_top_03_p2",
+    "stir_A_top_01",
+    "stir_A_top_02",
+    "stir_B_top_01",
+    "stir_B_top_02",
+    "stir_B_top_03",
+    "stir_C_top_02_p2",
+    "flip_A_top_01",
+    "flip_B_top_01",
+    "flip_B_top_02",
+    "flip_B_top_03",
+    "pour_A_top_01",
+    "pour_A_top_02",
+    "pour_B_top_01",
+    "pour_B_top_02",
+    "pour_B_top_03",
+    "pour_C_top_02_p2"
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "cv_acc": 82.21476510067114,
+      "cv_balanced_acc": 70.46480631550105,
+      "cv_video_acc": 70.83333333333334,
+      "cv_videos_correct": 17,
+      "train_acc_last": 100.0,
+      "acc_slice": 97.8021978021978,
+      "acc_stir": 30.656934306569344,
+      "acc_flip": 87.61061946902655,
+      "acc_pour": 65.78947368421053
+    },
+    {
+      "seed": 43,
+      "cv_acc": 81.4317673378076,
+      "cv_balanced_acc": 69.37175750875652,
+      "cv_video_acc": 70.83333333333334,
+      "cv_videos_correct": 17,
+      "train_acc_last": 100.0,
+      "acc_slice": 98.24175824175823,
+      "acc_stir": 21.897810218978105,
+      "acc_flip": 87.61061946902655,
+      "acc_pour": 69.73684210526315
+    },
+    {
+      "seed": 44,
+      "cv_acc": 80.08948545861297,
+      "cv_balanced_acc": 67.97246159763965,
+      "cv_video_acc": 66.66666666666666,
+      "cv_videos_correct": 16,
+      "train_acc_last": 100.0,
+      "acc_slice": 98.24175824175823,
+      "acc_stir": 21.16788321167883,
+      "acc_flip": 82.7433628318584,
+      "acc_pour": 69.73684210526315
+    }
+  ],
+  "mean_std": {
+    "cv_acc": [
+      81.25,
+      1.07
+    ],
+    "cv_balanced_acc": [
+      69.27,
+      1.25
+    ],
+    "cv_video_acc": [
+      69.44,
+      2.41
+    ],
+    "cv_videos_correct": [
+      16.67,
+      0.58
+    ],
+    "train_acc_last": [
+      100.0,
+      0.0
+    ],
+    "acc_slice": [
+      98.1,
+      0.25
+    ],
+    "acc_stir": [
+      24.57,
+      5.28
+    ],
+    "acc_flip": [
+      85.99,
+      2.81
+    ],
+    "acc_pour": [
+      68.42,
+      2.28
+    ]
+  },
+  "confused_pairs": [
+    {
+      "true": "stir",
+      "pred": "flip",
+      "count": 190,
+      "rate_%": 46.2
+    },
+    {
+      "true": "stir",
+      "pred": "pour",
+      "count": 90,
+      "rate_%": 21.9
+    },
+    {
+      "true": "flip",
+      "pred": "stir",
+      "count": 72,
+      "rate_%": 10.6
+    }
+  ]
+}

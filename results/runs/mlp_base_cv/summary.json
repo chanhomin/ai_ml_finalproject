@@ -1,0 +1,178 @@
+{
+  "run": "mlp_base_cv",
+  "eval": "cv (leave-one-video-out)",
+  "dataset": {
+    "name": "base",
+    "created": "2026-12-19T22:05:01",
+    "src": "",
+    "features": "image",
+    "split_by": "video",
+    "seq_length": 30,
+    "stride": 15,
+    "max_missing": 0.3,
+    "trim": {
+      "no_trim": false,
+      "trim_csv": "data/trim.csv",
+      "edge_trim_sec": 2.0,
+      "note": "영상마다 실제로 남긴 범위는 videos.csv의 kept_ranges(초)"
+    },
+    "val_ratio": 0.2,
+    "split_seed": 42,
+    "classes": [
+      "slice",
+      "stir",
+      "flip",
+      "pour"
+    ],
+    "num_features": 128,
+    "feature_layout": "hand slot(right, left) x 21 joints x (x, y, z), then detection mask(right, left)",
+    "postprocess_cutoff_hz": [
+      8.0
+    ],
+    "postprocess_max_gap": [
+      5
+    ],
+    "shapes": {
+      "train": [
+        534,
+        30,
+        128
+      ],
+      "val": [
+        138,
+        30,
+        128
+      ]
+    }
+  },
+  "model": "mlp",
+  "params": 500164,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "epochs": 30,
+  "lr": 0.001,
+  "batch": 16,
+  "device": "cpu",
+  "note": "교차 검증 베이스라인 (영상 하나씩 빼기, 30 epoch 고정)",
+  "videos": [
+    "slice_A_top_01",
+    "slice_A_top_02",
+    "slice_A_top_03",
+    "slice_A_top_04",
+    "slice_B_top_01",
+    "slice_B_top_02",
+    "stir_A_top_01",
+    "stir_A_top_02",
+    "stir_B_top_01",
+    "stir_B_top_02",
+    "stir_B_top_03",
+    "flip_A_top_01",
+    "flip_B_top_01",
+    "flip_B_top_02",
+    "flip_B_top_03",
+    "pour_A_top_01",
+    "pour_A_top_02",
+    "pour_B_top_01",
+    "pour_B_top_02",
+    "pour_B_top_03"
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "cv_acc": 72.61904761904762,
+      "cv_balanced_acc": 67.10879560290388,
+      "cv_video_acc": 80.0,
+      "cv_videos_correct": 16,
+      "train_acc_last": 100.0,
+      "acc_slice": 81.66089965397923,
+      "acc_stir": 61.29032258064516,
+      "acc_flip": 70.79646017699115,
+      "acc_pour": 54.6875
+    },
+    {
+      "seed": 43,
+      "cv_acc": 67.85714285714286,
+      "cv_balanced_acc": 58.922769814043065,
+      "cv_video_acc": 70.0,
+      "cv_videos_correct": 14,
+      "train_acc_last": 100.0,
+      "acc_slice": 84.42906574394463,
+      "acc_stir": 21.50537634408602,
+      "acc_flip": 67.2566371681416,
+      "acc_pour": 62.5
+    },
+    {
+      "seed": 44,
+      "cv_acc": 72.91666666666666,
+      "cv_balanced_acc": 64.64598096589478,
+      "cv_video_acc": 80.0,
+      "cv_videos_correct": 16,
+      "train_acc_last": 100.0,
+      "acc_slice": 88.23529411764706,
+      "acc_stir": 29.03225806451613,
+      "acc_flip": 72.56637168141593,
+      "acc_pour": 68.75
+    }
+  ],
+  "mean_std": {
+    "cv_acc": [
+      71.13,
+      2.84
+    ],
+    "cv_balanced_acc": [
+      63.56,
+      4.2
+    ],
+    "cv_video_acc": [
+      76.67,
+      5.77
+    ],
+    "cv_videos_correct": [
+      15.33,
+      1.15
+    ],
+    "train_acc_last": [
+      100.0,
+      0.0
+    ],
+    "acc_slice": [
+      84.78,
+      3.3
+    ],
+    "acc_stir": [
+      37.28,
+      21.13
+    ],
+    "acc_flip": [
+      70.21,
+      2.7
+    ],
+    "acc_pour": [
+      61.98,
+      7.05
+    ]
+  },
+  "confused_pairs": [
+    {
+      "true": "stir",
+      "pred": "flip",
+      "count": 140,
+      "rate_%": 50.2
+    },
+    {
+      "true": "flip",
+      "pred": "pour",
+      "count": 107,
+      "rate_%": 15.8
+    },
+    {
+      "true": "slice",
+      "pred": "stir",
+      "count": 105,
+      "rate_%": 12.1
+    }
+  ]
+}

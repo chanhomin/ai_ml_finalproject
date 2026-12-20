@@ -1,0 +1,5 @@
+﻿label,video,frames,fps_original,resampled_to_fps,right_detected_%,right_valid_%,left_detected_%,left_valid_%,slot_fixed_frames,dup_frames,moved_hands,slot_clashes,hand_tracks,filled_frames,remaining_gaps,dominant_hz
+flip,flip_C_top_01_p2,584,30.0,,87.7,87.7,6.0,6.0,7,0,10,4,6,0,8,0.64
+pour,pour_C_top_01_p2,856,30.0,,31.2,31.2,10.7,10.7,26,17,9,0,4,0,6,0.65
+slice,slice_C_top_01_p2,957,30.0,,4.9,5.3,86.8,86.9,225,215,10,1,8,5,8,0.61
+stir,stir_C_top_01_p2,866,30.0,,99.8,100.0,78.4,78.4,13,3,10,1,5,2,4,0.76

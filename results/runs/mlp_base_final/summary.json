@@ -1,0 +1,109 @@
+{
+  "run": "mlp_base_final",
+  "eval": "final (학습·검증 영상 전체로 학습, 평가 없음)",
+  "dataset": {
+    "name": "base",
+    "created": "2026-12-20T01:57:48",
+    "src": "",
+    "features": "image",
+    "split_by": "video",
+    "seq_length": 30,
+    "stride": 15,
+    "max_missing": 0.3,
+    "trim": {
+      "no_trim": false,
+      "trim_csv": "data/trim.csv",
+      "edge_trim_sec": 2.0,
+      "note": "영상마다 실제로 남긴 범위는 videos.csv의 kept_ranges(초)"
+    },
+    "val_ratio": 0.2,
+    "split_seed": 42,
+    "classes": [
+      "slice",
+      "stir",
+      "flip",
+      "pour"
+    ],
+    "num_features": 128,
+    "feature_layout": "hand slot(right, left) x 21 joints x (x, y, z), then detection mask(right, left)",
+    "postprocess_cutoff_hz": [
+      8.0
+    ],
+    "postprocess_max_gap": [
+      5
+    ],
+    "shapes": {
+      "train": [
+        695,
+        30,
+        128
+      ],
+      "val": [
+        199,
+        30,
+        128
+      ],
+      "test": [
+        151,
+        30,
+        128
+      ]
+    }
+  },
+  "model": "mlp",
+  "params": 500164,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "epochs": 30,
+  "lr": 0.001,
+  "batch": 16,
+  "device": "cpu",
+  "note": "베이스라인 MLP 최종 모델 (테스트 비교용, 최종 모델 선택에 쓰지 않음)",
+  "videos": [
+    "slice_A_top_01",
+    "slice_A_top_02",
+    "slice_A_top_03",
+    "slice_A_top_04",
+    "slice_B_top_01",
+    "slice_B_top_02",
+    "slice_C_top_02_p2",
+    "slice_C_top_03_p2",
+    "stir_A_top_01",
+    "stir_A_top_02",
+    "stir_B_top_01",
+    "stir_B_top_02",
+    "stir_B_top_03",
+    "stir_C_top_02_p2",
+    "flip_A_top_01",
+    "flip_B_top_01",
+    "flip_B_top_02",
+    "flip_B_top_03",
+    "pour_A_top_01",
+    "pour_A_top_02",
+    "pour_B_top_01",
+    "pour_B_top_02",
+    "pour_B_top_03",
+    "pour_C_top_02_p2"
+  ],
+  "train_windows": 894,
+  "per_seed": [
+    {
+      "seed": 42,
+      "train_acc_last": 100.0,
+      "train_loss_last": 3.0227849239487578e-05
+    },
+    {
+      "seed": 43,
+      "train_acc_last": 100.0,
+      "train_loss_last": 2.55873676293615e-05
+    },
+    {
+      "seed": 44,
+      "train_acc_last": 100.0,
+      "train_loss_last": 3.491697661224526e-05
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+﻿video,y,true,session,angle,person,p_slice,p_stir,p_flip,p_pour,windows,window_acc,pred_idx,pred,confidence,correct
+flip_B_top_02,2,flip,B,top,me,2.2471909e-06,1.7977527e-05,0.9916775,0.008295506,89,1.0,2,flip,0.9917,True
+pour_A_top_01,3,pour,A,top,me,0.0,0.0054499996,0.0012833333,0.99326664,6,1.0,3,pour,0.9933,True
+slice_A_top_04,0,slice,A,top,me,1.0,0.0,0.0,0.0,17,1.0,0,slice,1.0,True
+stir_B_top_01,1,stir,B,top,me,0.14590384,0.029992308,0.7632577,0.06085769,26,0.0,2,flip,0.7633,False

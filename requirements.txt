@@ -1,0 +1,20 @@
+# Python 3.10  (개발 환경: conda env ai_ml_final, Python 3.10.22)
+# 설치: pip install -r requirements.txt
+#
+# 학습과 평가는 모두 CPU로 한다 (p3 기본값 --device cpu). 그래서 PyTorch는 PyPI의 torch 2.5.1이면 된다.
+# 윈도우·맥에서는 CPU용이, 리눅스에서는 CUDA가 들어간 판이 설치된다.
+# 개발 환경은 torch 2.5.1+cu121을 CPU로 썼다. 똑같이 맞추려면 아래 줄 대신 두 줄을 쓴다 (윈도우·리눅스, 약 2.4GB):
+#   --extra-index-url https://download.pytorch.org/whl/cu121
+#   torch==2.5.1+cu121
+torch==2.5.1
+
+numpy==1.26.4                      # mediapipe 0.10.21이 numpy 1.x를 요구한다
+scipy==1.15.2
+pandas==2.3.3
+matplotlib==3.10.9
+mediapipe==0.10.21
+opencv-contrib-python==4.11.0.86   # mediapipe가 함께 설치하는 OpenCV. numpy 1.x와 맞는 버전으로 고정
+protobuf==4.25.3
+
+# 선택: 유튜브 영상을 학습 데이터로 받을 때만 필요 (p1 --youtube)
+yt-dlp==2026.10.21

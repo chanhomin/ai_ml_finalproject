@@ -1,0 +1,215 @@
+{
+  "run": "gru_base_wrist_drop_cv24",
+  "eval": "cv (leave-one-video-out)",
+  "dataset": {
+    "name": "base_wrist",
+    "created": "2026-12-20T01:57:54",
+    "src": "",
+    "features": "wrist",
+    "split_by": "video",
+    "seq_length": 30,
+    "stride": 15,
+    "max_missing": 0.3,
+    "trim": {
+      "no_trim": false,
+      "trim_csv": "data/trim.csv",
+      "edge_trim_sec": 2.0,
+      "note": "영상마다 실제로 남긴 범위는 videos.csv의 kept_ranges(초)"
+    },
+    "val_ratio": 0.2,
+    "split_seed": 42,
+    "classes": [
+      "slice",
+      "stir",
+      "flip",
+      "pour"
+    ],
+    "num_features": 128,
+    "feature_layout": "hand slot(right, left) x 21 joints x (x, y, z), then detection mask(right, left)",
+    "postprocess_cutoff_hz": [
+      8.0
+    ],
+    "postprocess_max_gap": [
+      5
+    ],
+    "shapes": {
+      "train": [
+        695,
+        30,
+        128
+      ],
+      "val": [
+        199,
+        30,
+        128
+      ],
+      "test": [
+        151,
+        30,
+        128
+      ]
+    }
+  },
+  "model": "gru",
+  "params": 37508,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "epochs": 30,
+  "lr": 0.001,
+  "batch": 16,
+  "device": "cpu",
+  "dropout": 0.5,
+  "hand_drop": 0.0,
+  "note": "실험 5 (테스트 뒤): 진단 5 epoch에 학습 정확도 100%, 빼 둔 영상 손실 0.81 -> 1.93 (과적합) -> 분류층 앞 dropout 0.5",
+  "videos": [
+    "slice_A_top_01",
+    "slice_A_top_02",
+    "slice_A_top_03",
+    "slice_A_top_04",
+    "slice_B_top_01",
+    "slice_B_top_02",
+    "slice_C_top_02_p2",
+    "slice_C_top_03_p2",
+    "stir_A_top_01",
+    "stir_A_top_02",
+    "stir_B_top_01",
+    "stir_B_top_02",
+    "stir_B_top_03",
+    "stir_C_top_02_p2",
+    "flip_A_top_01",
+    "flip_B_top_01",
+    "flip_B_top_02",
+    "flip_B_top_03",
+    "pour_A_top_01",
+    "pour_A_top_02",
+    "pour_B_top_01",
+    "pour_B_top_02",
+    "pour_B_top_03",
+    "pour_C_top_02_p2"
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "cv_acc": 83.33333333333334,
+      "cv_balanced_acc": 72.8063650683356,
+      "cv_video_acc": 70.83333333333334,
+      "cv_videos_correct": 17,
+      "train_acc_last": 100.0,
+      "acc_slice": 97.8021978021978,
+      "acc_stir": 32.11678832116788,
+      "acc_flip": 88.93805309734513,
+      "acc_pour": 72.36842105263158
+    },
+    {
+      "seed": 43,
+      "cv_acc": 84.11633109619687,
+      "cv_balanced_acc": 74.13667069419112,
+      "cv_video_acc": 75.0,
+      "cv_videos_correct": 18,
+      "train_acc_last": 100.0,
+      "acc_slice": 97.58241758241758,
+      "acc_stir": 39.416058394160586,
+      "acc_flip": 88.49557522123894,
+      "acc_pour": 71.05263157894737
+    },
+    {
+      "seed": 44,
+      "cv_acc": 80.98434004474274,
+      "cv_balanced_acc": 70.20301789551617,
+      "cv_video_acc": 75.0,
+      "cv_videos_correct": 18,
+      "train_acc_last": 100.0,
+      "acc_slice": 96.92307692307692,
+      "acc_stir": 27.00729927007299,
+      "acc_flip": 84.51327433628319,
+      "acc_pour": 72.36842105263158
+    }
+  ],
+  "mean_std": {
+    "cv_acc": [
+      82.81,
+      1.63
+    ],
+    "cv_balanced_acc": [
+      72.38,
+      2.0
+    ],
+    "cv_video_acc": [
+      73.61,
+      2.41
+    ],
+    "cv_videos_correct": [
+      17.67,
+      0.58
+    ],
+    "train_acc_last": [
+      100.0,
+      0.0
+    ],
+    "acc_slice": [
+      97.44,
+      0.46
+    ],
+    "acc_stir": [
+      32.85,
+      6.24
+    ],
+    "acc_flip": [
+      87.32,
+      2.44
+    ],
+    "acc_pour": [
+      71.93,
+      0.76
+    ]
+  },
+  "shortcut_mean_std": {
+    "right_removed_slice_before_%": [
+      4.0,
+      0.82
+    ],
+    "right_removed_slice_after_%": [
+      36.7,
+      0.72
+    ],
+    "right_removed_changed_%": [
+      81.03,
+      10.49
+    ],
+    "left_removed_slice_before_%": [
+      6.2,
+      2.0
+    ],
+    "left_removed_slice_after_%": [
+      19.07,
+      1.59
+    ],
+    "left_removed_changed_%": [
+      33.77,
+      3.72
+    ]
+  },
+  "confused_pairs": [
+    {
+      "true": "stir",
+      "pred": "flip",
+      "count": 164,
+      "rate_%": 39.9
+    },
+    {
+      "true": "flip",
+      "pred": "stir",
+      "count": 71,
+      "rate_%": 10.5
+    },
+    {
+      "true": "stir",
+      "pred": "pour",
+      "count": 70,
+      "rate_%": 17.0
+    }
+  ]
+}

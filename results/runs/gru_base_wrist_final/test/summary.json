@@ -1,0 +1,121 @@
+{
+  "run": "gru_base_wrist_final",
+  "eval": "test",
+  "dataset": "base_wrist",
+  "dataset_created": "2026-12-20T01:57:54",
+  "model": "gru",
+  "features": "wrist",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "test_windows": 151,
+  "test_videos": [
+    "flip_C_top_01_p2",
+    "pour_C_top_01_p2",
+    "slice_C_top_01_p2",
+    "stir_C_top_01_p2"
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "test_acc": 41.05960264900662,
+      "test_balanced_acc": 30.69047619047619,
+      "test_video_acc": 25.0,
+      "test_videos_correct": 1,
+      "acc_slice": 98.0,
+      "acc_stir": 21.428571428571427,
+      "acc_flip": 3.3333333333333335,
+      "acc_pour": 0.0
+    },
+    {
+      "seed": 43,
+      "test_acc": 46.35761589403973,
+      "test_balanced_acc": 34.208333333333336,
+      "test_video_acc": 25.0,
+      "test_videos_correct": 1,
+      "acc_slice": 96.0,
+      "acc_stir": 37.5,
+      "acc_flip": 3.3333333333333335,
+      "acc_pour": 0.0
+    },
+    {
+      "seed": 44,
+      "test_acc": 43.70860927152318,
+      "test_balanced_acc": 32.476190476190474,
+      "test_video_acc": 25.0,
+      "test_videos_correct": 1,
+      "acc_slice": 98.0,
+      "acc_stir": 28.57142857142857,
+      "acc_flip": 3.3333333333333335,
+      "acc_pour": 0.0
+    }
+  ],
+  "mean_std": {
+    "test_acc": [
+      43.71,
+      2.65
+    ],
+    "test_balanced_acc": [
+      32.46,
+      1.76
+    ],
+    "test_video_acc": [
+      25.0,
+      0.0
+    ],
+    "test_videos_correct": [
+      1.0,
+      0.0
+    ],
+    "acc_slice": [
+      97.33,
+      1.15
+    ],
+    "acc_stir": [
+      29.17,
+      8.05
+    ],
+    "acc_flip": [
+      3.33,
+      0.0
+    ],
+    "acc_pour": [
+      0.0,
+      0.0
+    ]
+  },
+  "confused_pairs": [
+    {
+      "true": "stir",
+      "pred": "slice",
+      "count": 91,
+      "rate_%": 54.2
+    },
+    {
+      "true": "flip",
+      "pred": "slice",
+      "count": 47,
+      "rate_%": 52.2
+    },
+    {
+      "true": "pour",
+      "pred": "flip",
+      "count": 44,
+      "rate_%": 97.8
+    }
+  ],
+  "shortcut": {
+    "left": {
+      "slice_before_%": 46.4,
+      "slice_after_%": 87.0,
+      "changed_%": 46.4
+    },
+    "right": {
+      "slice_before_%": 45.9,
+      "slice_after_%": 56.1,
+      "changed_%": 69.0
+    }
+  }
+}
